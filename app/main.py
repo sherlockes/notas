@@ -533,6 +533,11 @@ async def share_target(request: Request):
     if url:
         url = url.rstrip(".,;:)")
 
+    # Drop the URL from the text when it is already captured as url
+    # (the Android app sends text=<url> plus url=<url>, which duplicated it)
+    if url and text and url in text:
+        text = text.replace(url, "").strip(" \t\r\n-–—:·|")
+
     # Build entry formatted for Org-mode
     entry_lines = []
     if url:
