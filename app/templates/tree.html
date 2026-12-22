@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Notas Org-Roam{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="/static/css/tree.css?v=8">
+{% endblock %}
+
+{% block content %}
+{% if request.query_params.get('notice') == 'saved' %}
+<div class="alert alert-success" style="margin: 0.75rem 1rem 0.25rem 1rem;">
+  <span>✅ Configuración guardada correctamente. Sincronización iniciada en segundo plano.</span>
+  <button class="btn btn-sm btn-secondary" onclick="this.parentElement.remove()">✕</button>
+</div>
+{% endif %}
+<div class="tree-vertical-canvas" id="tree-vertical-canvas" data-initial-note="{{ initial_note }}">
+  <!-- Populated dynamically via tree.js -->
+</div>
+<script id="tree-orphans-data" type="application/json">
+{{ orphan_notes_json | safe }}
+</script>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/tree.js?v=7"></script>
+{% endblock %}

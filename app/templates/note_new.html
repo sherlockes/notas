@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Nueva Nota Org-Roam{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 1rem;">
+  <a href="/" class="btn btn-sm btn-secondary">← Cancelar</a>
+</div>
+
+<div class="card" style="max-width: 720px; margin: 0 auto; padding: 2rem;">
+  <div class="card-header" style="margin-bottom: 1.5rem;">
+    <h2 class="card-title" style="font-size: 1.4rem;">➕ Crear Nueva Nota Org-Roam</h2>
+  </div>
+
+  <form id="new-note-form" onsubmit="handleCreateNote(event)">
+    <div class="form-group">
+      <label class="form-label" for="note-title">Título de la Nota *</label>
+      <input type="text" id="note-title" name="title" class="form-input" required 
+             placeholder="Ej: Docker Compose Avanzado" oninput="autoUpdateSlugAndPreview()">
+      <div class="form-help">Se creará con un identificador único :ID: (UUID v4) compatible con Org-Roam.</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="note-tags">Etiquetas (Opcional)</label>
+      <input type="text" id="note-tags" name="tags" class="form-input" 
+             placeholder="Ej: apps, docker, devops" oninput="autoUpdateSlugAndPreview()">
+      <div class="form-help">Separadas por comas o espacios. Se guardarán en el encabezado #+filetags.</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="note-filename">Nombre del Archivo .org</label>
+      <input type="text" id="note-filename" name="filename" class="form-input" 
+             placeholder="auto-generado-del-titulo.org" oninput="updatePreview()">
+      <div class="form-help">
+        Se guardará en la carpeta configurada: 
+        <code>{% if config.notes_path %}{{ config.notes_path }}/{% else %}/ (raíz){% endif %}</code>
+      </div>
+    </div>
+
+    <!-- Live Template Preview -->
+    <div class="form-group">
+      <label class="form-label">Vista Previa de la Estructura Org-Roam Generada</label>
+      <div class="code-block-wrapper" style="margin-top: 0.3rem;">
+        <pre><code id="template-preview" class="language-org" style="color: #38bdf8;">:PROPERTIES:
+:ID:       (se generará automáticamente un UUID)
+:END:
+#+title: 
+#+date: &lt;{{ today_str }}&gt;
+
+* Introducción
+</code></pre>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+      <a href="/" class="btn btn-secondary">Cancelar</a>
+      <button type="submit" id="create-btn" class="btn btn-primary">
+        🚀 Crear y Sincronizar en GitHub
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function autoUpdateSlugAndPreview() {
+  const title = document.getElementById("note-title").value.trim();
+  const filenameInput = document.getElementById("note-filename");
+
+  if (!filenameInput.dataset.manualEdit) {
+    let slug = title.toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // remove accents
+      .replace(/[^a-z0-9]/g, "_")
+      .replace(/_+/g, "_")
+      .replace(/^_|_$/g, "");
+    filenameInput.value = slug ? `${slug}.org` : "";
+  }
+  updatePreview();
+}
+
+document.getElementById("note-filename").addEventListener("input", function() {
+  this.dataset.manualEdit = "true";
+  updatePreview();
+});
+
+function updatePreview() {
+  const title = document.getElementById("note-title").value.trim() || "(Título)";
+  const rawTags = document.getElementById("note-tags").value.trim();
+  const today = "{{ today_str }}";
+
+  let tagsLine = "";
+  if (rawTags) {
+    const parsed = rawTags.replace(/,/g, " ").split(/\s+/).filter(Boolean);
+    if (parsed.length > 0) {
+      tagsLine = `\n#+filetags: :${parsed.join(":")}:`;
+    }
+  }
+
+  const preview = `:PROPERTIES:
+:ID:       (se generará un UUID único v4)
+:END:
+#+title: ${title}
+#+date: <${today}>${tagsLine}
+
+* Introducción
+`;
+  document.getElementById("template-preview").innerText = preview;
+}
+
+async function handleCreateNote(e) {
+  e.preventDefault();
+  const title = document.getElementById("note-title").value.trim();
+  const tags = document.getElementById("note-tags").value.trim();
+  const filename = document.getElementById("note-filename").value.trim();
+
+  if (!title) {
+    showToast("Por favor introduce un título", "error");
+    return;
+  }
+
+  const btn = document.getElementById("create-btn");
+  btn.disabled = true;
+  btn.innerText = "Creando nota en GitHub...";
+
+  try {
+    const formData = new FormData();
+    formData.append("title", title);
+    formData.append("tags", tags);
+    formData.append("filename", filename);
+
+    const res = await fetch("/new", {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await res.json();
+    if (data.success) {
+      showToast("Nota creada exitosamente en GitHub", "success");
+      setTimeout(() => {
+        window.location.href = `/edit/${data.file_path}`;
+      }, 1000);
+    } else {
+      showToast(`Error al crear nota: ${data.error}`, "error");
+      btn.disabled = false;
+      btn.innerText = "🚀 Crear y Sincronizar en GitHub";
+    }
+  } catch (err) {
+    showToast(`Error: ${err.message}`, "error");
+    btn.disabled = false;
+    btn.innerText = "🚀 Crear y Sincronizar en GitHub";
+  }
+}
+</script>
+{% endblock %}

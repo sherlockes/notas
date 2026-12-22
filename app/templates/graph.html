@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Grafo de Conexiones - Notas{% endblock %}
+
+{% block extra_head %}
+<script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+<style>
+  .container-graph {
+    padding: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    overflow: hidden;
+  }
+
+  #network-graph {
+    width: 100%;
+    height: calc(100vh - 60px);
+    background-color: #0b1120;
+    border: none;
+    outline: none;
+  }
+
+  /* Vis Network HTML Tooltip Styling */
+  .vis-tooltip {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 8px !important;
+    padding: 0.55rem 0.8rem !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55) !important;
+    font-family: var(--font-sans) !important;
+    font-size: 0.85rem !important;
+    line-height: 1.4 !important;
+    pointer-events: none !important;
+    z-index: 1000 !important;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="network-graph"></div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/graph.js"></script>
+{% endblock %}

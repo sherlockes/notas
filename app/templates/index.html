@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Mis Notas Org-Roam ({{ total_count }}){% endblock %}
+
+{% block content %}
+<div class="notes-controls">
+  <div class="search-box">
+    <span class="search-icon">🔍</span>
+    <form action="/notes" method="GET" style="display: flex; gap: 0.5rem;">
+      <input type="text" name="q" class="search-input" placeholder="Buscar en títulos, contenido o etiquetas..." value="{{ search_query or '' }}">
+      {% if selected_tag %}
+      <input type="hidden" name="tag" value="{{ selected_tag }}">
+      {% endif %}
+      <input type="hidden" name="sort" value="{{ sort }}">
+    </form>
+  </div>
+
+  <div style="display: flex; gap: 0.5rem; align-items: center;">
+    <select class="form-select" style="width: auto; padding: 0.5rem;" onchange="window.location.href='/notes?sort=' + this.value + '{% if selected_tag %}&tag={{ selected_tag }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}'">
+      <option value="title_asc" {% if sort == 'title_asc' %}selected{% endif %}>Título (A - Z)</option>
+      <option value="title_desc" {% if sort == 'title_desc' %}selected{% endif %}>Título (Z - A)</option>
+      <option value="date_desc" {% if sort == 'date_desc' %}selected{% endif %}>Más recientes primero</option>
+      <option value="date_asc" {% if sort == 'date_asc' %}selected{% endif %}>Más antiguas primero</option>
+    </select>
+  </div>
+</div>
+
+{% if request.query_params.get('notice') == 'saved' %}
+<div class="alert alert-success">
+  <span>✅ Configuración guardada correctamente. Sincronización iniciada en segundo plano.</span>
+  <button class="btn btn-sm btn-secondary" onclick="this.parentElement.remove()">✕</button>
+</div>
+{% endif %}
+
+<!-- Tags Bar -->
+{% if all_tags %}
+<div class="tags-bar">
+  <a href="/notes?sort={{ sort }}{% if search_query %}&q={{ search_query }}{% endif %}" 
+     class="tag-pill {% if not selected_tag %}active{% endif %}">
+     Todas ({{ total_count }})
+  </a>
+  {% for t, count in all_tags %}
+  <a href="/notes?tag={{ t }}&sort={{ sort }}{% if search_query %}&q={{ search_query }}{% endif %}" 
+     class="tag-pill {% if selected_tag == t %}active{% endif %}">
+     #{{ t }} ({{ count }})
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Notes Grid -->
+{% if notes %}
+<div class="notes-grid">
+  {% for note in notes %}
+  <div class="note-card">
+    <div>
+      <div class="note-card-title">
+        <a href="/notes/{{ note.file_path }}" style="color: #fff;">{{ note.title }}</a>
+      </div>
+      <div class="note-card-path">📄 {{ note.file_path }}</div>
+      
+      {% if note.tags_list %}
+      <div style="margin-top: 0.4rem;">
+        {% for tag in note.tags_list %}
+        <span class="tag-pill">#{{ tag }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="note-card-footer">
+      <div>
+        {% if note.date %}📅 {{ note.date }}{% else %}&nbsp;{% endif %}
+      </div>
+      <div style="display: flex; gap: 0.4rem;">
+        <a href="/notes/{{ note.file_path }}" class="btn btn-sm btn-secondary">Ver</a>
+        <a href="/edit/{{ note.file_path }}" class="btn btn-sm btn-primary">Editar</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card" style="text-align: center; padding: 3rem 1rem;">
+  <div style="font-size: 3rem; margin-bottom: 1rem;">📭</div>
+  <h3 style="margin-bottom: 0.5rem; color: #fff;">No se encontraron notas</h3>
+  <p style="color: var(--text-secondary); margin-bottom: 1.5rem; max-width: 480px; margin-left: auto; margin-right: auto;">
+    {% if search_query or selected_tag %}
+      No hay notas que coincidan con los filtros seleccionados.
+    {% else %}
+      Tu repositorio aún no contiene notas sincronizadas o la carpeta especificada está vacía.
+    {% endif %}
+  </p>
+  <div style="display: flex; justify-content: center; gap: 0.75rem;">
+    {% if search_query or selected_tag %}
+    <a href="/notes" class="btn btn-secondary">Limpiar filtros</a>
+    {% endif %}
+    <button onclick="syncWithGitHub()" class="btn btn-primary">🔄 Sincronizar con GitHub</button>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

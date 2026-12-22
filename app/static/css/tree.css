@@ -1,0 +1,471 @@
+/* Tree View: Desktop Horizontal Levels & Mobile 50/50 Split */
+
+/* Canvas Container */
+.tree-vertical-canvas {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 1rem 0 3rem 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  overflow-x: visible;
+}
+
+/* ========================================================= */
+/* DESKTOP VIEW                                              */
+/* ========================================================= */
+.tree-desktop-view {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  width: 100%;
+  min-height: calc(100vh - 140px);
+}
+
+/* Individual Tree Level */
+.tree-level {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  animation: fadeInLevel 0.2s ease-out;
+  width: 100%;
+}
+
+@keyframes fadeInLevel {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Row containing: [ Box: Título ] ──► [ Links... ] */
+.tree-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.15rem;
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+/* Cuadro individual con el título: al pinchar se abre en modo ver */
+.tree-node-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85rem;
+  background-color: #1e293b;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: 0.65rem 1.15rem;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tree-node-box:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(56, 189, 248, 0.25);
+}
+
+.tree-node-box.root-box {
+  border-color: var(--accent);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+}
+
+.tree-node-title {
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* Arrow separator to the right */
+.tree-arrow-right {
+  font-size: 1.25rem;
+  color: var(--accent);
+  opacity: 0.75;
+  flex-shrink: 0;
+  user-select: none;
+  margin-top: 0.5rem;
+}
+
+/* Lista de enlaces salientes a la derecha, envolviendo en múltiples filas si no caben */
+.tree-links-row {
+  display: flex;
+  align-items: center;
+  align-content: flex-start;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+  padding-top: 0.3rem;
+}
+
+.tree-link-pill {
+  background-color: #1e293b;
+  border: 1px solid var(--border);
+  color: #cbd5e1;
+  padding: 0.45rem 0.95rem;
+  border-radius: 9999px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.tree-link-pill:hover {
+  border-color: var(--accent);
+  color: #ffffff;
+  background-color: rgba(56, 189, 248, 0.12);
+}
+
+.tree-link-pill.active {
+  background-color: var(--accent);
+  color: #0f172a;
+  border-color: var(--accent);
+  font-weight: 700;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+}
+
+.tree-no-links {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-style: italic;
+  padding: 0.35rem 0.6rem;
+}
+
+/* Vertical Connector Line (De Arriba a Abajo) */
+.tree-vertical-connector {
+  margin-left: 2rem;
+  width: 2px;
+  height: 34px;
+  background: linear-gradient(to bottom, var(--accent), #a855f7);
+  position: relative;
+}
+
+.tree-vertical-connector::after {
+  content: '▼';
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 8px;
+  color: #a855f7;
+}
+
+/* Sección inferior: Notas sin enlaces entrantes (Desktop) */
+.tree-desktop-orphans-section {
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px dashed rgba(148, 163, 184, 0.25);
+  width: 100%;
+}
+
+.tree-desktop-orphans-section .tree-orphans-header {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  font-weight: 700;
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.2);
+}
+
+.tree-orphans-badge {
+  background-color: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  font-weight: 600;
+}
+
+.tree-orphans-desc {
+  font-size: 0.8rem;
+  font-weight: normal;
+  text-transform: none;
+  color: var(--text-muted);
+  opacity: 0.8;
+}
+
+.tree-desktop-orphans-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  width: 100%;
+}
+
+.tree-orphan-level {
+  animation: fadeInLevel 0.2s ease-out;
+}
+
+.tree-orphan-box {
+  border-style: dashed;
+}
+
+.tree-orphan-box:hover {
+  border-style: solid;
+  border-color: var(--accent);
+}
+
+/* ========================================================= */
+/* MOBILE SPLIT VIEW (50% / 50%)                             */
+/* ========================================================= */
+.tree-mobile-view {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .tree-vertical-canvas {
+    padding: 0.25rem 0 0.5rem 0;
+    overflow-x: hidden;
+    width: 100%;
+  }
+
+  .tree-desktop-view {
+    display: none !important;
+  }
+
+  /* Contenedor dividido 50% / 50% */
+  .tree-mobile-view {
+    display: flex;
+    gap: 0.5rem;
+    width: 100%;
+    height: calc(100vh - 100px);
+    overflow: hidden;
+  }
+
+  /* Columnas izquierda y derecha sin recuadros ni encabezados */
+  .tree-mobile-col-left,
+  .tree-mobile-col-right {
+    flex: 1;
+    min-width: 0; /* Previene desbordamiento en flexbox */
+    display: flex;
+    flex-direction: column;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    overflow: hidden;
+    box-shadow: none;
+  }
+
+  /* Línea vertical divisoria en el centro */
+  .tree-mobile-divider {
+    width: 1px;
+    background-color: var(--border);
+    align-self: stretch;
+    flex-shrink: 0;
+    margin: 0.25rem 0.15rem;
+    opacity: 0.8;
+  }
+
+  /* Listas desplazables */
+  .tree-mobile-chain,
+  .tree-mobile-links {
+    padding: 0.25rem 0.2rem;
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .tree-mobile-chain {
+    min-height: 100%;
+  }
+
+  /* Tarjeta de nota en la columna izquierda */
+  .tree-mobile-card {
+    background-color: var(--card-bg);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.55rem 0.65rem;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    transition: all 0.15s ease;
+  }
+
+  .tree-mobile-card.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+    background-color: rgba(56, 189, 248, 0.08);
+  }
+
+  .tree-mobile-card-link {
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-decoration: none;
+    flex: 1;
+    display: block;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tree-mobile-card-link:hover,
+  .tree-mobile-card-link:active {
+    color: var(--accent);
+  }
+
+  /* Botón para volver a los enlaces de una nota previa */
+  .tree-mobile-back-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    padding: 0.15rem 0.35rem;
+    border-radius: 4px;
+    cursor: pointer;
+    line-height: 1;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+  }
+
+  .tree-mobile-back-btn:hover,
+  .tree-mobile-back-btn:active {
+    background-color: var(--accent);
+    color: #0f172a;
+    border-color: var(--accent);
+  }
+
+  /* Flecha hacia abajo entre notas en la columna izquierda */
+  .tree-mobile-down-arrow {
+    text-align: center;
+    color: var(--accent);
+    font-size: 0.85rem;
+    line-height: 1;
+    margin: -0.15rem 0;
+    opacity: 0.85;
+    user-select: none;
+  }
+
+  /* Botones de enlaces salientes en la columna derecha */
+  .tree-mobile-link-item {
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.55rem 0.65rem;
+    color: #cbd5e1;
+    font-size: 0.84rem;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    line-height: 1.3;
+    transition: all 0.15s ease;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    user-select: none;
+  }
+
+  .tree-mobile-link-item:hover,
+  .tree-mobile-link-item:active {
+    border-color: var(--accent);
+    color: #fff;
+    background-color: rgba(56, 189, 248, 0.12);
+    transform: translateX(2px);
+  }
+
+  .tree-mobile-link-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+  }
+
+  .tree-mobile-link-arrow {
+    color: var(--accent);
+    font-size: 0.85rem;
+    opacity: 0.75;
+    flex-shrink: 0;
+  }
+
+  /* Mensaje cuando no hay enlaces */
+  .tree-no-links-box {
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-style: italic;
+    padding: 1.5rem 0.5rem;
+    text-align: center;
+  }
+
+  /* Sección inferior: Notas sin enlaces entrantes (Mobile) */
+  .tree-mobile-orphans {
+    margin-top: auto;
+    padding: 0.65rem 0.15rem 0.2rem 0.15rem;
+    border-top: 1px dashed rgba(148, 163, 184, 0.3);
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    flex-shrink: 0;
+  }
+
+  .tree-orphans-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0.25rem 0.2rem;
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    font-weight: 700;
+    user-select: none;
+    width: 100%;
+  }
+
+  .tree-mobile-orphans-list {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .tree-orphan-card {
+    cursor: pointer;
+    border-style: dashed;
+  }
+
+  .tree-orphan-card:hover {
+    border-color: var(--accent);
+  }
+
+  .tree-orphan-card.active {
+    border-style: solid;
+    border-color: var(--accent);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+    background-color: rgba(56, 189, 248, 0.08);
+  }
+
+  .tree-orphan-badge {
+    font-size: 0.75rem;
+    color: var(--accent);
+    background: rgba(56, 189, 248, 0.12);
+    padding: 0.15rem 0.45rem;
+    border-radius: 9999px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+}

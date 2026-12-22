@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}{{ note.title }} - Notas{% endblock %}
+
+{% block main_class %}container-view-page{% endblock %}
+
+{% block top_subbar %}
+<div class="note-view-bar" id="note-view-bar">
+  <!-- Barra fija siempre visible bajo la navbar -->
+  <div class="note-view-main-row">
+    <div class="note-view-meta">
+      <span class="note-view-icon">📝</span>
+      <span class="note-view-title" title="{{ note.title }}">{{ note.title }}</span>
+      <span class="note-view-path" title="{{ note.file_path }}">({{ note.file_path }})</span>
+    </div>
+    <div class="note-view-actions">
+      <a href="/edit/{{ note.file_path }}" class="note-view-edit-btn" title="Editar nota (Ctrl+E)" aria-label="Editar nota">
+        ✏️
+      </a>
+      <button type="button" id="view-toggle-btn" class="note-view-toggle-btn" onclick="toggleViewDetails()" aria-label="Detalles de la nota" title="Detalles de la nota">
+        <span class="toggle-btn-icon">ℹ️</span>
+        <span class="toggle-btn-arrow" id="view-toggle-arrow">▾</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Barra desplegable: Detalles de la nota (metadatos, etiquetas y acciones) -->
+  <div class="note-view-details-drawer" id="note-view-details-drawer">
+    <div class="note-details-inner">
+      <div class="note-meta-row">
+        {% if note.date %}
+        <span class="note-meta-item">📅 <strong>{{ note.date }}</strong></span>
+        {% endif %}
+        {% if note.note_id %}
+        <span class="note-roam-id" title="Org-Roam UUID">
+          ID: <code>{{ note.note_id }}</code>
+        </span>
+        {% endif %}
+        <button type="button" onclick="confirmDeleteNote('{{ note.file_path }}')" class="btn btn-sm btn-danger note-delete-btn" style="margin-left: auto;">
+          🗑️ Eliminar
+        </button>
+      </div>
+
+      {% if note.tags_list %}
+      <div class="note-tags-row">
+        {% for tag in note.tags_list %}
+        <a href="/notes?tag={{ tag }}" class="tag-pill">#{{ tag }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<!-- Rendered Content (Sin cuadro exterior para aprovechar todo el ancho) -->
+<div class="org-content">
+  {{ note.rendered_html | safe }}
+</div>
+
+<!-- Backlinks Panel -->
+<div class="backlinks-container">
+  <div class="backlinks-header">
+    <span>🔗 Notas que enlazan aquí ({{ backlinks | length }} Backlinks)</span>
+  </div>
+
+  {% if backlinks %}
+  <div class="backlinks-list">
+    {% for bl in backlinks %}
+    <a href="/notes/{{ bl.file_path }}" class="backlink-card">
+      <div class="backlink-title">{{ bl.title }}</div>
+      <div style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">
+        📄 {{ bl.file_path }}
+      </div>
+      {% if bl.tags_list %}
+      <div style="margin-top: 0.35rem;">
+        {% for t in bl.tags_list %}
+        <span class="tag-pill" style="font-size: 0.7rem;">#{{ t }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div style="color: var(--text-muted); font-size: 0.9rem;">
+    Ninguna otra nota enlaza actualmente a este nodo mediante su ID de Org-Roam.
+  </div>
+  {% endif %}
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="delete-modal" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 style="color: #fff;">¿Eliminar nota?</h3>
+      <button class="btn btn-sm btn-secondary" onclick="closeDeleteModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="color: var(--text-secondary);">
+        Esta acción eliminará el archivo <strong id="delete-target-path" style="color: #fff;"></strong> del repositorio en GitHub mediante un commit.
+      </p>
+      <p style="color: var(--danger); margin-top: 0.5rem; font-size: 0.85rem;">
+        Esta acción no se puede deshacer directamente desde la app.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeDeleteModal()">Cancelar</button>
+      <button id="confirm-delete-btn" class="btn btn-danger" onclick="executeDelete()">Eliminar Definitivamente</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function toggleViewDetails(openState) {
+  const bar = document.getElementById("note-view-bar");
+  const arrow = document.getElementById("view-toggle-arrow");
+  const toggleBtn = document.getElementById("view-toggle-btn");
+  if (!bar) return;
+
+  const isCurrentlyOpen = bar.classList.contains("open");
+  const shouldOpen = typeof openState === "boolean" ? openState : !isCurrentlyOpen;
+
+  if (shouldOpen) {
+    bar.classList.add("open");
+    if (arrow) arrow.textContent = "▴";
+    if (toggleBtn) toggleBtn.classList.add("active");
+    try { localStorage.setItem("note_view_details_open", "true"); } catch (e) {}
+  } else {
+    bar.classList.remove("open");
+    if (arrow) arrow.textContent = "▾";
+    if (toggleBtn) toggleBtn.classList.remove("active");
+    try { localStorage.setItem("note_view_details_open", "false"); } catch (e) {}
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  let stored = null;
+  try { stored = localStorage.getItem("note_view_details_open"); } catch (e) {}
+  if (stored === "true") {
+    toggleViewDetails(true);
+  }
+});
+
+// Shortcut Ctrl+E / Cmd+E para editar la nota rápidamente
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "e") {
+    e.preventDefault();
+    window.location.href = "/edit/{{ note.file_path }}";
+  }
+});
+
+let targetPathToDelete = null;
+
+function confirmDeleteNote(filePath) {
+  targetPathToDelete = filePath;
+  document.getElementById("delete-target-path").innerText = filePath;
+  document.getElementById("delete-modal").classList.add("active");
+}
+
+function closeDeleteModal() {
+  document.getElementById("delete-modal").classList.remove("active");
+  targetPathToDelete = null;
+}
+
+async function executeDelete() {
+  if (!targetPathToDelete) return;
+  const btn = document.getElementById("confirm-delete-btn");
+  btn.disabled = true;
+  btn.innerText = "Eliminando de GitHub...";
+
+  try {
+    const res = await fetch(`/delete/${targetPathToDelete}`, { method: "POST" });
+    const data = await res.json();
+    if (data.success) {
+      showToast("Nota eliminada correctamente", "success");
+      setTimeout(() => { window.location.href = "/"; }, 1000);
+    } else {
+      showToast(`Error al eliminar: ${data.error}`, "error");
+      btn.disabled = false;
+      btn.innerText = "Eliminar Definitivamente";
+    }
+  } catch (err) {
+    showToast(`Error: ${err.message}`, "error");
+    btn.disabled = false;
+    btn.innerText = "Eliminar Definitivamente";
+  }
+}
+</script>
+{% endblock %}

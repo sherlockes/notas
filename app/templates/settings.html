@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+
+{% block title %}Configuración - Notas Org-Roam{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 0 auto;">
+
+  {% if notice == 'initial' %}
+  <div class="alert alert-info">
+    <span>👋 ¡Bienvenido, <strong>{{ current_user }}</strong>! Por favor, configura tu repositorio de GitHub para comenzar a gestionar tus notas Org-Roam.</span>
+  </div>
+  {% endif %}
+
+  {% if error %}
+  <div class="alert alert-error">
+    <span>⚠️ {{ error }}</span>
+  </div>
+  {% endif %}
+
+  <div class="card" style="padding: 2rem;">
+    <div class="card-header" style="margin-bottom: 1.5rem; display: block;">
+      <h2 class="card-title" style="font-size: 1.4rem; margin-bottom: 0.25rem;">Configuración</h2>
+      <div style="font-size: 0.85rem; color: var(--text-secondary);">
+        Configuración para el usuario <strong style="color: var(--accent);">{{ current_user }}</strong>
+      </div>
+    </div>
+
+    <form id="settings-form" action="/settings" method="POST">
+      <!-- Primer apartado: Github Repo -->
+      <div style="margin-bottom: 1.5rem;">
+        <h3 style="font-size: 1.1rem; font-weight: 600; color: #fff; margin-bottom: 1.25rem;">Github Repo</h3>
+
+        <!-- Usuario y Repo -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="form-group">
+            <label class="form-label" for="repo_owner">Usuario *</label>
+            <input type="text" id="repo_owner" name="repo_owner" class="form-input" required 
+                   value="{{ config.repo_owner or '' }}" placeholder="sherlockes">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="repo_name">Repo *</label>
+            <input type="text" id="repo_name" name="repo_name" class="form-input" required 
+                   value="{{ config.repo_name or '' }}" placeholder="brain">
+          </div>
+        </div>
+
+        <!-- Rama y Carpeta de notas -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="form-group">
+            <label class="form-label" for="branch">Rama *</label>
+            <input type="text" id="branch" name="branch" class="form-input" required 
+                   value="{{ config.branch or 'main' }}" placeholder="main">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="notes_path">Carpeta de notas</label>
+            <input type="text" id="notes_path" name="notes_path" class="form-input" 
+                   value="{{ config.notes_path or '' }}" placeholder="org-files">
+          </div>
+        </div>
+
+      <!-- Initial Note for Tree View -->
+      <div class="form-group">
+        <label class="form-label" for="initial_note">Nota Inicial (Raíz de la vista Árbol)</label>
+        <select id="initial_note" name="initial_note" class="form-select">
+          <option value="">-- Detección automática (ej. _index.org o primera nota) --</option>
+          {% for n in all_notes %}
+          <option value="{{ n.file_path }}" {% if config.initial_note == n.file_path %}selected{% endif %}>
+            {{ n.title }} ({{ n.file_path }})
+          </option>
+          {% endfor %}
+        </select>
+        <div class="form-help">Nota desde la que comenzará a desplegarse la vista Árbol por defecto.</div>
+      </div>
+
+      <!-- Sincronización automática -->
+      <div class="form-group">
+        <label class="form-label" for="sync_interval_hours">Sincronización automática (horas)</label>
+        <input type="number" id="sync_interval_hours" name="sync_interval_hours" class="form-input"
+               min="0" step="1" required
+               value="{{ config.sync_interval_hours if config.sync_interval_hours is not none else 4 }}"
+               placeholder="4">
+        <div class="form-help">
+          Intervalo en horas para descargar automáticamente cambios del repositorio (por defecto <strong>4</strong> horas; pon <code>0</code> para desactivarla). Al abrir una nota para editar se sincroniza siempre de forma obligatoria.
+        </div>
+      </div>
+
+      <!-- GitHub Token (API Key) -->
+      <div class="form-group">
+        <label class="form-label" for="github_token">Token de Acceso Personal (PAT) / API Key de GitHub *</label>
+        <div style="display: flex; gap: 0.5rem;">
+          <input type="password" id="github_token" name="github_token" class="form-input" 
+                 value="{{ config.github_token or '' }}" 
+                 placeholder="ghp_xxxxxxxxxxxxxxxxxxxx o github_pat_xxxxxxxx">
+          <button type="button" class="btn btn-secondary" onclick="toggleTokenVisibility()" style="white-space: nowrap;">
+            👁️ Ver
+          </button>
+        </div>
+        <div class="form-help">
+          Se requiere permiso de lectura y escritura (<code>Contents: Read and write</code> o ámbito <code>repo</code>) para actualizar y crear notas.
+        </div>
+      </div>
+
+      <!-- How to get token accordion -->
+      <details style="margin-bottom: 1.5rem; background: #0b1120; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem 1rem;">
+        <summary style="cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--accent);">
+          ℹ️ ¿Cómo obtener un Token de GitHub?
+        </summary>
+        <div style="margin-top: 0.75rem; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6;">
+          <ol style="margin-left: 1.25rem;">
+            <li>Inicia sesión en GitHub y ve a <strong>Settings → Developer settings → Personal access tokens</strong>.</li>
+            <li>Selecciona <strong>Fine-grained personal access tokens</strong> (o Tokens classic).</li>
+            <li>Pulsa <strong>Generate new token</strong>.</li>
+            <li>En <em>Repository access</em>, selecciona tu repositorio de notas (ej. <code>brain</code>).</li>
+            <li>En <em>Permissions → Repository permissions</em>, asigna a <strong>Contents</strong> el permiso <strong>Read and write</strong>.</li>
+            <li>Genera el token, cópialo y pégalo en el campo superior.</li>
+          </ol>
+        </div>
+      </details>
+      </div>
+
+      <!-- Test Connection Result Area -->
+      <div id="test-result-box" style="display: none; margin-top: 1rem; margin-bottom: 1rem;"></div>
+
+      <!-- Actions -->
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1.25rem; width: 100%; box-sizing: border-box;">
+        <button type="button" id="test-btn" class="btn btn-secondary" style="width: 100%; justify-content: center; text-align: center; box-sizing: border-box; padding: 0.6rem 0.5rem;" onclick="runConnectionTest()">
+          Test
+        </button>
+
+        <a href="/tree" class="btn btn-secondary" style="width: 100%; justify-content: center; text-align: center; box-sizing: border-box; padding: 0.6rem 0.5rem;">
+          Cancel
+        </a>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; text-align: center; box-sizing: border-box; padding: 0.6rem 0.5rem;">
+          Save
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function toggleTokenVisibility() {
+  const input = document.getElementById("github_token");
+  if (input.type === "password") {
+    input.type = "text";
+  } else {
+    input.type = "password";
+  }
+}
+
+async function runConnectionTest() {
+  const btn = document.getElementById("test-btn");
+  const resultBox = document.getElementById("test-result-box");
+  const repoOwner = document.getElementById("repo_owner").value.trim();
+  const repoName = document.getElementById("repo_name").value.trim();
+  const branch = document.getElementById("branch").value.trim();
+  const notesPath = document.getElementById("notes_path").value.trim();
+  const token = document.getElementById("github_token").value.trim();
+
+  if (!repoOwner || !repoName) {
+    showToast("Introduce el usuario y el repositorio de GitHub primero", "error");
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerText = "Testing...";
+  resultBox.style.display = "block";
+  resultBox.className = "alert alert-info";
+  resultBox.innerHTML = "<span>Conectando con GitHub API y verificando permisos...</span>";
+
+  try {
+    const res = await fetch("/api/test-connection", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        repo_owner: repoOwner,
+        repo_name: repoName,
+        branch: branch,
+        notes_path: notesPath,
+        github_token: token
+      })
+    });
+
+    const data = await res.json();
+    if (data.success) {
+      if (data.write_warning) {
+        resultBox.className = "alert alert-error";
+        resultBox.innerHTML = `
+          <div>
+            <div style="font-weight: 700; margin-bottom: 0.25rem;">⚠️ Conexión de lectura correcta, pero FALTA PERMISO DE ESCRITURA</div>
+            <div style="font-size: 0.85rem; line-height: 1.5; margin-top: 0.35rem;">
+              ${data.write_warning}
+            </div>
+            <div style="font-size: 0.82rem; margin-top: 0.4rem; opacity: 0.9;">
+              Usuario: <strong>@${data.user_login}</strong> | Notas detectadas: <strong>${data.org_files_count}</strong> archivos .org
+            </div>
+          </div>
+        `;
+      } else {
+        resultBox.className = "alert alert-success";
+        resultBox.innerHTML = `
+          <div>
+            <div style="font-weight: 700; margin-bottom: 0.25rem;">✅ ${data.message}</div>
+            <div style="font-size: 0.85rem; opacity: 0.9;">
+              Usuario autenticado: <strong>@${data.user_login}</strong> | 
+              Rama: <code>${data.branch}</code> | 
+              Notas detectadas: <strong>${data.org_files_count}</strong> archivos .org |
+              <span style="color:#6ee7b7; font-weight:600;">✓ Permiso de escritura confirmado</span>
+            </div>
+            ${data.suggested_folder && !notesPath ? `<div style="font-size: 0.8rem; margin-top: 0.35rem;">💡 Sugerencia: Se han detectado notas en la carpeta <code>${data.suggested_folder}</code>. Puedes indicarla en "Carpeta de notas".</div>` : ''}
+          </div>
+        `;
+      }
+    } else {
+      resultBox.className = "alert alert-error";
+      resultBox.innerHTML = `
+        <div>
+          <div style="font-weight: 700;">❌ Falló la prueba de conexión</div>
+          <div style="font-size: 0.85rem; margin-top: 0.25rem;">${data.error}</div>
+        </div>
+      `;
+    }
+  } catch (err) {
+    resultBox.className = "alert alert-error";
+    resultBox.innerHTML = `<div>❌ Error de red al probar conexión: ${err.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerText = "Test";
+  }
+}
+</script>
+{% endblock %}

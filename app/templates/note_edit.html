@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% block title %}Editar: {{ note.title }} - Notas Org-Roam{% endblock %}
+
+{% block main_class %}container-editor-page{% endblock %}
+
+{% block top_subbar %}
+<div class="note-edit-bar" id="note-edit-bar">
+  <!-- Barra fija siempre visible bajo la navbar -->
+  <div class="note-edit-main-row">
+    <div class="note-edit-meta">
+      <span class="note-edit-icon">📝</span>
+      <span class="note-edit-title" title="{{ note.title }}">{{ note.title }}</span>
+      <span class="note-edit-path" title="{{ note.file_path }}">({{ note.file_path }})</span>
+    </div>
+    <div class="note-edit-actions">
+      <button type="button" id="save-note-btn" class="note-edit-save-btn" onclick="saveNoteToGithub('{{ note.file_path }}')" title="Guardar cambios en GitHub" aria-label="Guardar cambios">
+        💾
+      </button>
+      <button type="button" id="drawer-toggle-btn" class="note-edit-toggle-btn" onclick="toggleEditTools()" aria-label="Herramientas de edición" title="Herramientas de edición">
+        <span class="toggle-btn-icon">🛠️</span>
+        <span class="toggle-btn-arrow" id="toggle-btn-arrow">▾</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Barra desplegable: ÚNICAMENTE las herramientas de edición -->
+  <div class="note-edit-tools-drawer" id="note-edit-tools-drawer">
+    <div class="editor-toolbar">
+      <!-- Fila 1: Encabezados y formatos de texto -->
+      <div class="toolbar-row">
+        <button type="button" class="tool-btn" onmousedown="event.preventDefault()" onclick="insertHeading(1)" title="Encabezado Nivel 1 (* Titulo)"><strong>* H1</strong></button>
+        <button type="button" class="tool-btn" onmousedown="event.preventDefault()" onclick="insertHeading(2)" title="Encabezado Nivel 2 (** Titulo)"><strong>** H2</strong></button>
+        <button type="button" class="tool-btn" onmousedown="event.preventDefault()" onclick="insertHeading(3)" title="Encabezado Nivel 3 (*** Titulo)"><strong>*** H3</strong></button>
+        <span class="tool-sep">|</span>
+        <button type="button" class="tool-btn" onmousedown="event.preventDefault()" onclick="insertFormat('*')" title="Negrita (*texto*)"><strong>B</strong></button>
+        <button type="button" class="tool-btn" onmousedown="event.preventDefault()" onclick="insertFormat('/')" title="Cursiva (/texto/)"><em>I</em></button>
+        <button type="button" class="tool-btn" onmousedown="event.preventDefault()" onclick="insertFormat('~')" title="Código en línea (~código~)"><code>~C~</code></button>
+        <span class="tool-sep">|</span>
+        <button type="button" class="tool-btn" onmousedown="event.preventDefault()" onclick="insertToc()" title="Insertar tabla de contenidos (#+TOC: headlines 2)"><span>📑</span> TOC</button>
+      </div>
+
+      <!-- Fila 2: Inserciones (código, tarea, enlaces) -->
+      <div class="toolbar-row">
+        <button type="button" class="tool-btn" onmousedown="event.preventDefault()" onclick="insertCodeBlock()" title="Bloque de código fuente">
+          <span>🖥️</span><span class="tool-label-full"> Bloque Código</span><span class="tool-label-short"> Código</span>
+        </button>
+        <button type="button" class="tool-btn" onmousedown="event.preventDefault()" onclick="insertTask()" title="Casilla de tarea (- [ ] )">
+          <span>☑️</span><span> Tarea</span>
+        </button>
+        <button type="button" class="tool-btn" onmousedown="event.preventDefault()" onclick="openWebLinkModal()" title="Insertar enlace web externo">
+          <span>🌐</span><span class="tool-label-full"> Link Web</span><span class="tool-label-short"> Web</span>
+        </button>
+        <button type="button" class="tool-btn tool-btn-roam" onmousedown="event.preventDefault()" onclick="openLinkModal()" title="Insertar enlace bidireccional a otra nota Org-Roam">
+          <span>🔗</span><span class="tool-label-full"> Insertar Enlace a Nota</span><span class="tool-label-short"> Nota Org</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <input type="hidden" id="commit-message" value="Update note: {{ note.title }}">
+  <input type="hidden" id="note-base-sha" value="{{ note.sha or '' }}">
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="editor-container">
+  <!-- Editor Textarea Pane -->
+  <div class="editor-panes">
+    <div class="editor-pane">
+      <textarea id="note-editor-content" class="editor-textarea" spellcheck="false">{{ note.content }}</textarea>
+    </div>
+  </div>
+</div>
+
+<!-- Modal for choosing another note to link -->
+<div id="link-picker-modal" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 style="color: #fff; font-size: 1.1rem;">🔗 Insertar Enlace a Nota Org-Roam</h3>
+      <button class="btn btn-sm btn-secondary" onclick="closeLinkModal()">✕</button>
+    </div>
+    <div style="padding: 1rem 1.25rem 0.5rem 1.25rem;">
+      <input type="text" id="link-search-input" class="form-input" placeholder="Escribe para buscar por título o etiqueta..." oninput="filterLinkNotes()">
+    </div>
+    <div class="modal-body" id="link-notes-list" style="max-height: 380px;">
+      <!-- Populated via JavaScript -->
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeLinkModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal para insertar enlace web externo (en 2 pasos: URL -> Texto) -->
+<div id="web-link-modal" class="modal-overlay" onclick="handleWebLinkModalOverlayClick(event)">
+  <div class="modal-box web-link-modal-box">
+    <div class="modal-header">
+      <h3 style="color: #fff; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; margin: 0;">
+        <span>🌐</span> <span id="web-link-header-text">Insertar Enlace Web</span>
+      </h3>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="closeWebLinkModal()" aria-label="Cerrar modal">✕</button>
+    </div>
+
+    <!-- Indicador de pasos visual -->
+    <div class="modal-steps-indicator">
+      <div class="step-badge active" id="badge-step-1">1. URL</div>
+      <div class="step-divider">→</div>
+      <div class="step-badge" id="badge-step-2">2. Texto</div>
+    </div>
+
+    <div class="modal-body" style="padding: 1.25rem;">
+      <!-- Paso 1: Pedir URL -->
+      <div id="web-link-step-1" class="web-link-step">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="web-link-url-input">Dirección URL *</label>
+          <input type="url" id="web-link-url-input" class="form-input" placeholder="https://ejemplo.com" autocomplete="off" spellcheck="false" onkeydown="if(event.key === 'Enter') { event.preventDefault(); submitWebLinkStep1(); }">
+          <div class="form-help">Escribe o pega la dirección web. Pulsa Enter o Siguiente para continuar.</div>
+        </div>
+        <div id="web-link-url-error" class="form-error" style="display: none; color: var(--danger); font-size: 0.82rem; margin-top: 0.4rem;">
+          Por favor, introduce una dirección URL válida.
+        </div>
+      </div>
+
+      <!-- Paso 2: Pedir Texto del enlace -->
+      <div id="web-link-step-2" class="web-link-step" style="display: none;">
+        <div class="selected-url-preview">
+          <span style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em;">URL seleccionada:</span>
+          <div class="url-badge">
+            <span id="preview-url-text" class="url-badge-text"></span>
+            <button type="button" class="btn-text-link" onclick="goToWebLinkStep(1)" title="Modificar URL">✏️ Modificar</button>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top: 1rem; margin-bottom: 0;">
+          <label class="form-label" for="web-link-text-input">Texto visible del enlace</label>
+          <input type="text" id="web-link-text-input" class="form-input" placeholder="Ej: Documentación oficial, Web, etc." autocomplete="off" onkeydown="if(event.key === 'Enter') { event.preventDefault(); submitWebLinkFinal(); }" oninput="updateWebLinkOrgPreview()">
+          <div class="form-help">Texto que se mostrará en la nota (opcional). Pulsa Enter para insertar.</div>
+        </div>
+
+        <!-- Previsualización de sintaxis Org-mode -->
+        <div class="org-syntax-preview" style="margin-top: 0.85rem;">
+          <span style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em;">Vista previa Org-mode:</span>
+          <code id="web-link-org-preview" style="display: block; margin-top: 0.3rem; padding: 0.45rem 0.65rem; background: rgba(0,0,0,0.35); border: 1px solid var(--border); border-radius: var(--radius); color: #38bdf8; font-family: var(--font-mono); font-size: 0.82rem; word-break: break-all;"></code>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <div id="web-link-footer-step-1" style="display: flex; gap: 0.5rem; width: 100%; justify-content: flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="closeWebLinkModal()">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="submitWebLinkStep1()">Siguiente ➔</button>
+      </div>
+
+      <div id="web-link-footer-step-2" style="display: none; gap: 0.5rem; width: 100%; justify-content: space-between;">
+        <button type="button" class="btn btn-secondary" onclick="goToWebLinkStep(1)">← Atrás</button>
+        <div style="display: flex; gap: 0.5rem;">
+          <button type="button" class="btn btn-secondary" onclick="closeWebLinkModal()">Cancelar</button>
+          <button type="button" class="btn btn-primary" onclick="submitWebLinkFinal()">Insertar Enlace</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/editor.js?v=6"></script>
+<script>
+// Handle Tab key in textarea
+const textarea = document.getElementById("note-editor-content");
+textarea.addEventListener("keydown", function(e) {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    const start = this.selectionStart;
+    const end = this.selectionEnd;
+    this.value = this.value.substring(0, start) + "  " + this.value.substring(end);
+    this.selectionStart = this.selectionEnd = start + 2;
+  }
+  // Ctrl+S or Cmd+S to save
+  if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+    e.preventDefault();
+    saveNoteToGithub("{{ note.file_path }}");
+  }
+});
+</script>
+{% endblock %}

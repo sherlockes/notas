@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Notas Org-Roam{% endblock %}</title>
+
+  <!-- PWA Manifest & Meta Tags -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1e293b">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Notas">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192x192.png">
+
+  <link rel="stylesheet" href="/static/css/style.css?v=6">
+  <link rel="stylesheet" href="/static/css/org.css?v=5">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <!-- Top App Header (Navbar + Optional Subbars) -->
+  <header class="app-header">
+    <nav class="navbar">
+      <div class="nav-brand">
+        <span class="logo-icon">🧠</span>
+        <a href="/tree" class="brand-title">Notas</a>
+      </div>
+      
+      <div class="nav-links" id="nav-links">
+        <a href="/tree" class="nav-link {% if request.url.path in ['/tree', '/', '/notes', '/list'] %}active{% endif %}">📝 Notas</a>
+        <a href="/graph" class="nav-link {% if request.url.path == '/graph' %}active{% endif %}">🕸️ Grafo</a>
+        <a href="/settings" class="nav-link {% if request.url.path == '/settings' %}active{% endif %}">⚙️ Configuración</a>
+        <a href="#" id="pwa-install-btn" class="nav-link pwa-install-btn" onclick="triggerPWAInstall(event)">📲 Instalar App</a>
+      </div>
+
+      <div class="nav-actions">
+        <div class="user-badge" id="user-badge" onclick="syncWithGitHub()" title="Sincronizar con GitHub (Usuario: {{ current_user }})">
+          <span class="user-icon">👤</span> <span class="user-name">{{ current_user }}</span>
+        </div>
+        <button class="nav-toggle" id="nav-toggle" onclick="toggleMobileMenu()" aria-label="Menú de navegación" title="Abrir menú">
+          <span class="hamburger-icon">☰</span>
+        </button>
+      </div>
+    </nav>
+    {% block top_subbar %}{% endblock %}
+  </header>
+
+  <!-- Content Container -->
+  <main class="container {% if request.url.path in ['/tree', '/', '/graph'] %}container-fluid{% endif %} {% if request.url.path == '/graph' %}container-graph{% endif %} {% block main_class %}{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Global Scripts -->
+  <script src="/static/js/app.js?v=6"></script>
+
+  <!-- PWA Service Worker & Install Prompt -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+          .then((reg) => {
+            console.log('Service Worker registrado:', reg.scope);
+          })
+          .catch((err) => {
+            console.warn('Error al registrar Service Worker:', err);
+          });
+      });
+    }
+
+    function isMobileInstallAllowed() {
+      const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+      const isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      return isMobileUA || isCoarsePointer;
+    }
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      if (!isMobileInstallAllowed()) {
+        return;
+      }
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const installBtn = document.getElementById('pwa-install-btn');
+      if (installBtn) {
+        installBtn.classList.add('is-installable');
+      }
+    });
+
+    function triggerPWAInstall(event) {
+      if (event) event.preventDefault();
+      if (!deferredInstallPrompt) return;
+
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.then((choiceResult) => {
+        if (choiceResult.outcome === 'accepted') {
+          console.log('El usuario aceptó la instalación de la PWA');
+        }
+        deferredInstallPrompt = null;
+        const installBtn = document.getElementById('pwa-install-btn');
+        if (installBtn) installBtn.classList.remove('is-installable');
+      });
+    }
+
+    window.addEventListener('appinstalled', () => {
+      console.log('PWA instalada');
+      const installBtn = document.getElementById('pwa-install-btn');
+      if (installBtn) installBtn.classList.remove('is-installable');
+      if (typeof showToast === 'function') {
+        showToast('¡Notas se ha instalado como aplicación!', 'success');
+      }
+    });
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>
