@@ -48,6 +48,8 @@ import javax.crypto.Cipher
 class MainActivity : Activity() {
 
     private lateinit var store: CredentialStore
+    private lateinit var updateManager: UpdateManager
+    private var autoUpdateChecked = false
     private var webView: WebView? = null
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
 
@@ -70,12 +72,20 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = CredentialStore(this)
+        updateManager = UpdateManager(this)
         pendingShare = extractShare(intent)
         if (store.hasCredentials) {
             showLockedScreen(autoPrompt = true)
         } else {
             showSetupForm(message = null)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Si volvemos de Ajustes tras conceder el permiso de instalación,
+        // se ofrece instalar la actualización ya descargada.
+        if (::updateManager.isInitialized) updateManager.onResume()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -165,6 +175,28 @@ class MainActivity : Activity() {
             }
         }
         layout.addView(saveButton)
+
+        layout.addView(label("Actualizaciones"))
+        layout.addView(bodyText("Versión actual de la app: ${updateManager.currentVersionName}"))
+        val updateButton = Button(this).apply {
+            text = "Buscar actualización"
+            setOnClickListener {
+                val url = configuredUrl
+                val host = configuredHost
+                val user = username
+                val pass = password
+                if (url == null || host == null || user == null || pass == null) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Desbloquea primero con tu huella para poder buscar actualizaciones.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    updateManager.checkForUpdate(url, host, user, pass, manual = true)
+                }
+            }
+        }
+        layout.addView(updateButton)
 
         if (store.hasCredentials) {
             val deleteButton = Button(this).apply {
@@ -272,6 +304,16 @@ class MainActivity : Activity() {
         val share = pendingShare
         pendingShare = null
         view.loadUrl(if (share != null) shareTargetUrl(share) else url)
+
+        if (!autoUpdateChecked) {
+            autoUpdateChecked = true
+            val host = configuredHost
+            val user = username
+            val pass = password
+            if (host != null && user != null && pass != null) {
+                updateManager.checkForUpdate(url, host, user, pass, manual = false)
+            }
+        }
     }
 
     // ------------------------------------------------------------------ biometría

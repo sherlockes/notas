@@ -30,6 +30,8 @@ multiusuario se mantiene intacto.
 - Descargas con `DownloadManager` (con cabecera `Authorization` solo para el
   host configurado) y selector de ficheros para subidas.
 - Botón atrás con el historial del WebView.
+- **Autoactualización** desde el propio servidor (ver abajo): sin descargar
+  ni reinstalar a mano.
 
 ## Seguridad
 
@@ -48,6 +50,48 @@ multiusuario se mantiene intacto.
   y muestra los ajustes con un aviso.
 
 Requisito: Android 11 (API 30) o superior, con huella o PIN/patrón configurado.
+
+## Autoactualización
+
+La app se actualiza sola desde el servidor de notas, sin pasar por la Play
+Store ni reinstalar a mano:
+
+1. Tras desbloquear, comprueba en segundo plano si hay versión nueva. Si la
+   hay, muestra un aviso con las novedades y botones **Actualizar** /
+   **Ahora no** (si rechazas una versión, no vuelve a insistir con esa).
+   También puedes forzar la comprobación en ajustes con **Buscar
+   actualización**, donde se muestra la versión actual.
+2. Al aceptar, descarga el APK mostrando el progreso y verifica su
+   **SHA-256** antes de instalar; si no coincide, descarta la descarga.
+3. Instala con `PackageInstaller`. Android pide una única confirmación y,
+   la primera vez, el permiso «instalar aplicaciones desconocidas» para
+   Notas (la app te lleva a Ajustes y retoma la instalación al volver).
+   Como es el mismo paquete firmado con la misma clave, se conservan los
+   datos y las credenciales guardadas.
+
+### Contrato con el servidor
+
+Ambos endpoints van tras el mismo Basic Auth de Nginx Proxy Manager y la app
+solo los pide al host configurado por HTTPS, con la cabecera
+`Authorization: Basic …` de tu usuario:
+
+- `GET {baseUrl}/android/version.json` devuelve:
+
+  ```json
+  {
+    "versionCode": 2,
+    "versionName": "1.1",
+    "apk": "/android/notas.apk",
+    "sha256": "<hex del APK>",
+    "notes": "Novedades de esta versión"
+  }
+  ```
+
+- `GET {baseUrl}/android/notas.apk` devuelve el APK firmado con la misma
+  clave de siempre.
+
+Para publicar una versión nueva basta con subir el APK firmado al servidor y
+actualizar `version.json` con su `versionCode`, `versionName` y `sha256`.
 
 ## Compilar
 

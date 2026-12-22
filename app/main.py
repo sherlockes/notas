@@ -85,6 +85,37 @@ def favicon():
     )
 
 
+# Android app download + self-update feed.
+# The signed APK and its version.json live in DATA_DIR/android/ (not in git),
+# so publishing an update is just replacing those two files on the server.
+ANDROID_DIR = os.path.join(os.getenv("DATA_DIR", "/app/data"), "android")
+
+
+@app.api_route("/android/version.json", methods=["GET", "HEAD"], include_in_schema=False)
+def android_version():
+    path = os.path.join(ANDROID_DIR, "version.json")
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="Sin versión Android publicada")
+    return FileResponse(
+        path,
+        media_type="application/json",
+        headers={"Cache-Control": "no-cache"}
+    )
+
+
+@app.api_route("/android/notas.apk", methods=["GET", "HEAD"], include_in_schema=False)
+def android_apk():
+    path = os.path.join(ANDROID_DIR, "notas.apk")
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="Sin APK publicado")
+    return FileResponse(
+        path,
+        media_type="application/vnd.android.package-archive",
+        filename="notas.apk",
+        headers={"Cache-Control": "no-cache"}
+    )
+
+
 # Lifespan handles DB initialization and periodic background sync
 
 
