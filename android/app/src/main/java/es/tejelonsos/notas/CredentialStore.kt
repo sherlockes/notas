@@ -35,8 +35,11 @@ class CredentialStore(context: Context) {
      * como CryptoObject al prompt biométrico. Tras autenticar, llamar a [saveEncrypted].
      */
     fun prepareEncryptCipher(): Cipher {
-        deleteKey()
-        val key = generateKey()
+        // Clave nueva con alias distinto: la anterior solo se borra cuando el
+        // guardado termina bien, así cancelar el prompt no rompe las
+        // credenciales que ya hubiera guardadas.
+        pendingAlias = KEY_ALIAS + "_" + System.currentTimeMillis()
+        val key = generateKey(pendingAlias!!)
         return Cipher.getInstance(TRANSFORMATION).apply {
             init(Cipher.ENCRYPT_MODE, key)
         }
@@ -46,11 +49,16 @@ class CredentialStore(context: Context) {
     fun saveEncrypted(url: String, cipher: Cipher, username: String, password: String) {
         val payload = (username + SEPARATOR + password).toByteArray(Charsets.UTF_8)
         val ciphertext = cipher.doFinal(payload)
+        val previousAlias = currentAlias()
+        val newAlias = pendingAlias ?: KEY_ALIAS
         prefs.edit()
             .putString(KEY_URL, url)
             .putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
             .putString(KEY_DATA, Base64.encodeToString(ciphertext, Base64.NO_WRAP))
+            .putString(KEY_ALIAS_PREF, newAlias)
             .apply()
+        pendingAlias = null
+        if (previousAlias != newAlias) deleteKey(previousAlias)
     }
 
     /**
@@ -80,23 +88,33 @@ class CredentialStore(context: Context) {
 
     /** Borra credenciales guardadas y la clave del Keystore. */
     fun clear() {
+        val alias = currentAlias()
         prefs.edit().clear().apply()
-        deleteKey()
+        deleteKey(alias)
+        pendingAlias?.let { deleteKey(it) }
+        pendingAlias = null
     }
 
-    private fun generateKey(): SecretKey {
+    private var pendingAlias: String? = null
+
+    private fun currentAlias(): String = prefs.getString(KEY_ALIAS_PREF, KEY_ALIAS) ?: KEY_ALIAS
+
+    private fun generateKey(alias: String): SecretKey {
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
         val spec = KeyGenParameterSpec.Builder(
-            KEY_ALIAS,
+            alias,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256)
             // Autenticación obligatoria en cada uso (CryptoObject), huella o PIN/patrón.
+            // En setUserAuthenticationParameters el timeout 0 significa
+            // "autenticar en cada uso"; el -1 era de la API antigua
+            // setUserAuthenticationValidityDurationSeconds y aquí es inválido.
             .setUserAuthenticationRequired(true)
             .setUserAuthenticationParameters(
-                -1,
+                0,
                 KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL
             )
             // Si se registra una huella nueva, la clave deja de servir.
@@ -108,13 +126,13 @@ class CredentialStore(context: Context) {
 
     private fun loadKey(): SecretKey? {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        return keyStore.getKey(currentAlias(), null) as? SecretKey
     }
 
-    private fun deleteKey() {
+    private fun deleteKey(alias: String) {
         runCatching {
             val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-            if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
+            if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
         }
     }
 
@@ -123,6 +141,7 @@ class CredentialStore(context: Context) {
         private const val KEY_URL = "url"
         private const val KEY_IV = "iv"
         private const val KEY_DATA = "data"
+        private const val KEY_ALIAS_PREF = "key_alias"
         private const val KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "notas_credentials_key"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
