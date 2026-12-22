@@ -84,8 +84,8 @@ formulario inicial si aún no hay credenciales guardadas:
 
   ```json
   {
-    "versionCode": 6,
-    "versionName": "1.5",
+    "versionCode": 7,
+    "versionName": "1.6",
     "apk": "/android/notas.apk",
     "sha256": "<hex del APK>",
     "notes": "Novedades de esta versión"

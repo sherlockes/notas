@@ -665,9 +665,22 @@ class MainActivity : Activity() {
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)
         val title = intent.getStringExtra(Intent.EXTRA_SUBJECT)
         if (text.isNullOrBlank() && title.isNullOrBlank()) return null
-        // Si el texto compartido es/contiene una URL, se pasa también como url.
-        val urlInText = text?.let { URL_REGEX.find(it)?.value }
-        return ShareData(title = title, text = text, url = urlInText)
+        // Si el texto compartido es/contiene una URL, se pasa como url y se
+        // retira del texto: si no, el servidor guarda el enlace org
+        // [[url][título]] y además la URL suelta duplicada debajo (al
+        // compartir desde el navegador, EXTRA_TEXT es solo la URL). Solo se
+        // retira la primera URL; si el texto traía más, quedan en el texto.
+        val match = text?.let { URL_REGEX.find(it) }
+        val cleanText = if (text == null || match == null) {
+            text
+        } else {
+            text.removeRange(match.range)
+                .replace(Regex("[ \\t]{2,}"), " ")
+                .replace(Regex("\\n{3,}"), "\n\n")
+                .trim()
+                .ifBlank { null }
+        }
+        return ShareData(title = title, text = cleanText, url = match?.value)
     }
 
     private fun shareTargetUrl(share: ShareData): String {
