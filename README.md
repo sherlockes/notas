@@ -2,6 +2,8 @@
 
 Aplicación web contenerizada para visualizar, enlazar, editar y gestionar notas en formato **Org-Roam** sincronizadas directamente con repositorios de GitHub.
 
+📋 **Resumen completo del sistema (PWA + app Android, despliegue y actualizaciones): [`RESUMEN.md`](RESUMEN.md)**
+
 ---
 
 ## 🌟 Características
