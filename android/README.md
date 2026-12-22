@@ -22,8 +22,9 @@ multiusuario se mantiene intacto.
 ## Funciones
 
 - Desbloqueo biométrico nativo (`BiometricPrompt` + `CryptoObject`), sin AndroidX.
-- Barra superior con recargar y ajustes; desde ajustes puedes cambiar
-  URL/usuario/contraseña o borrar las credenciales.
+- WebView a pantalla completa, sin barra superior nativa duplicada; un botón
+  flotante discreto da acceso a recargar, ajustes y buscar actualización.
+  Desde ajustes puedes cambiar URL/usuario/contraseña o borrar las credenciales.
 - Recibe texto compartido desde otras apps y lo envía a `/share-target`.
 - Enlaces externos se abren en el navegador; la navegación interna se limita
   al host configurado.
@@ -83,8 +84,8 @@ formulario inicial si aún no hay credenciales guardadas:
 
   ```json
   {
-    "versionCode": 5,
-    "versionName": "1.4",
+    "versionCode": 6,
+    "versionName": "1.5",
     "apk": "/android/notas.apk",
     "sha256": "<hex del APK>",
     "notes": "Novedades de esta versión"

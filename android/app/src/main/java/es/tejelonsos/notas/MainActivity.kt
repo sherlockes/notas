@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
@@ -32,6 +33,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -279,30 +281,17 @@ class MainActivity : Activity() {
     private fun showWebView() {
         val url = configuredUrl ?: return showSetupForm(null)
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        // Sin barra superior nativa: la cabecera web ya identifica la app y
+        // duplicarla robaba pantalla útil. Las acciones propias de la app
+        // quedan en un botón flotante discreto sobre la esquina inferior.
+        val root = FrameLayout(this).apply {
             setBackgroundColor(BG)
         }
-        // Barra superior nativa fina.
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(BG)
-            setPadding(dp(16), dp(6), dp(8), dp(6))
-        }
-        bar.addView(TextView(this).apply {
-            text = "Notas"
-            textSize = 17f
-            setTextColor(TEXT)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        bar.addView(barButton("↻", "Recargar") { webView?.reload() })
-        bar.addView(barButton("⚙", "Ajustes") { showSetupForm(null) })
-        root.addView(bar)
 
         val view = WebView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
             settings.apply {
                 javaScriptEnabled = true
@@ -324,6 +313,9 @@ class MainActivity : Activity() {
         }
         webView = view
         root.addView(view)
+        root.addView(floatingOptionsButton())
+        // Los insets se aplican a la raíz: WebView y botón flotante quedan
+        // dentro del área segura y el botón sube por encima del teclado.
         applySystemBarInsets(root)
         setContentView(root)
 
@@ -776,18 +768,53 @@ class MainActivity : Activity() {
         setPadding(dp(12), dp(12), dp(12), dp(12))
     }
 
-    private fun barButton(text: String, description: String, onClick: () -> Unit): Button =
-        Button(this).apply {
-            this.text = text
-            contentDescription = description
-            textSize = 18f
-            setTextColor(TEXT)
-            setBackgroundColor(BG)
-            minWidth = dp(48)
-            minHeight = dp(40)
-            setPadding(dp(8), 0, dp(8), 0)
-            setOnClickListener { onClick() }
+    private fun floatingOptionsButton(): Button = Button(this).apply {
+        text = "⋯"
+        contentDescription = "Opciones de la app"
+        textSize = 22f
+        setTextColor(TEXT)
+        gravity = Gravity.CENTER
+        minWidth = 0
+        minHeight = 0
+        minimumWidth = 0
+        minimumHeight = 0
+        setPadding(0, 0, 0, dp(4))
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.argb(204, 0x1e, 0x29, 0x3b))
+            setStroke(dp(1), Color.argb(90, 0x94, 0xa3, 0xb8))
         }
+        elevation = dp(4).toFloat()
+        layoutParams = FrameLayout.LayoutParams(dp(44), dp(44)).apply {
+            gravity = Gravity.BOTTOM or Gravity.END
+            setMargins(dp(16), dp(16), dp(16), dp(16))
+        }
+        setOnClickListener { showAppOptions() }
+    }
+
+    private fun showAppOptions() {
+        val options = arrayOf("Recargar", "Ajustes de la app", "Buscar actualización")
+        AlertDialog.Builder(this)
+            .setTitle("Notas")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> webView?.reload()
+                    1 -> showSetupForm(null)
+                    2 -> {
+                        val url = configuredUrl
+                        val host = configuredHost
+                        if (url != null && !host.isNullOrBlank()) {
+                            updateManager.checkForUpdate(
+                                url, host, username, password, manual = true
+                            )
+                        } else {
+                            showSetupForm(null)
+                        }
+                    }
+                }
+            }
+            .show()
+    }
 
     private fun showMessage(view: TextView, message: String) {
         view.text = message
