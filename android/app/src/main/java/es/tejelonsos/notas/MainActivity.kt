@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Environment
 import android.text.InputType
+import android.text.method.PasswordTransformationMethod
 import android.util.Base64
 import android.view.Gravity
 import android.view.View
@@ -50,6 +51,7 @@ class MainActivity : Activity() {
     private lateinit var store: CredentialStore
     private lateinit var updateManager: UpdateManager
     private var autoUpdateChecked = false
+    private var setupAutoUpdateChecked = false
     private var webView: WebView? = null
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
 
@@ -141,10 +143,18 @@ class MainActivity : Activity() {
         }
         layout.addView(messageView)
 
-        val urlField = field("URL del servidor", InputType.TYPE_TEXT_VARIATION_URI).apply {
+        val urlField = field(
+            "URL del servidor",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        ).apply {
             setText(configuredUrl ?: store.savedUrl() ?: DEFAULT_URL)
         }
-        val userField = field("Usuario", InputType.TYPE_TEXT_VARIATION_NORMAL).apply {
+        val userField = field(
+            "Usuario",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_NORMAL or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        ).apply {
             setText(username ?: "")
         }
         val passField = field(
@@ -181,18 +191,20 @@ class MainActivity : Activity() {
         val updateButton = Button(this).apply {
             text = "Buscar actualización"
             setOnClickListener {
-                val url = configuredUrl
-                val host = configuredHost
-                val user = username
-                val pass = password
-                if (url == null || host == null || user == null || pass == null) {
+                // Funciona también sin credenciales desbloqueadas (p. ej. en la
+                // primera configuración): usa la URL del campo y, si hay
+                // credenciales en memoria, las envía; si no, sin Authorization.
+                val url = normalizeUrl(urlField.text.toString())
+                    ?: configuredUrl ?: store.savedUrl() ?: DEFAULT_URL
+                val host = Uri.parse(url).host
+                if (host.isNullOrBlank()) {
                     Toast.makeText(
                         this@MainActivity,
-                        "Desbloquea primero con tu huella para poder buscar actualizaciones.",
+                        "La URL debe ser válida y empezar por https:// para buscar actualizaciones.",
                         Toast.LENGTH_LONG
                     ).show()
                 } else {
-                    updateManager.checkForUpdate(url, host, user, pass, manual = true)
+                    updateManager.checkForUpdate(url, host, username, password, manual = true)
                 }
             }
         }
@@ -218,6 +230,18 @@ class MainActivity : Activity() {
             setBackgroundColor(BG)
             addView(layout)
         })
+
+        // Sin credenciales configuradas, comprobación automática silenciosa
+        // una vez por apertura: así una versión con fallos en el formulario
+        // puede actualizarse sin haber podido configurar el acceso.
+        if (!store.hasCredentials && !setupAutoUpdateChecked) {
+            setupAutoUpdateChecked = true
+            val url = normalizeUrl(urlField.text.toString()) ?: DEFAULT_URL
+            val host = Uri.parse(url).host
+            if (!host.isNullOrBlank()) {
+                updateManager.checkForUpdate(url, host, null, null, manual = false)
+            }
+        }
     }
 
     private fun showLockedScreen(autoPrompt: Boolean) {
@@ -698,12 +722,20 @@ class MainActivity : Activity() {
 
     private fun field(hintText: String, inputType: Int): EditText = EditText(this).apply {
         hint = hintText
+        // maxLines en vez de isSingleLine: setSingleLine puede resetear el
+        // inputType (y con él el enmascarado de la contraseña).
+        maxLines = 1
         this.inputType = inputType
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        if (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+            variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+        ) {
+            transformationMethod = PasswordTransformationMethod.getInstance()
+        }
         setTextColor(TEXT)
         setHintTextColor(MUTED)
         setBackgroundColor(SURFACE)
         setPadding(dp(12), dp(12), dp(12), dp(12))
-        isSingleLine = true
     }
 
     private fun barButton(text: String, description: String, onClick: () -> Unit): Button =

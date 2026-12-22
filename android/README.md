@@ -71,16 +71,20 @@ Store ni reinstalar a mano:
 
 ### Contrato con el servidor
 
-Ambos endpoints van tras el mismo Basic Auth de Nginx Proxy Manager y la app
-solo los pide al host configurado por HTTPS, con la cabecera
-`Authorization: Basic …` de tu usuario:
+La app solo pide ambos endpoints al host configurado por HTTPS. Si hay
+credenciales desbloqueadas envía la cabecera `Authorization: Basic …` de tu
+usuario; en la primera configuración, sin credenciales todavía, los pide sin
+autenticar (en el servidor, `/android/` está exento del Basic Auth de Nginx
+Proxy Manager), de modo que también se puede actualizar antes de configurar
+el acceso. La comprobación automática también se hace al mostrar el
+formulario inicial si aún no hay credenciales guardadas:
 
 - `GET {baseUrl}/android/version.json` devuelve:
 
   ```json
   {
-    "versionCode": 2,
-    "versionName": "1.1",
+    "versionCode": 3,
+    "versionName": "1.2",
     "apk": "/android/notas.apk",
     "sha256": "<hex del APK>",
     "notes": "Novedades de esta versión"

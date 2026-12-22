@@ -22,8 +22,9 @@ import java.security.MessageDigest
 /**
  * Autoactualización de la app desde el propio servidor de notas.
  *
- * Contrato con el servidor (todo con Authorization Basic, solo al host
- * configurado por HTTPS):
+ * Contrato con el servidor (solo al host configurado por HTTPS; con
+ * Authorization Basic si hay credenciales desbloqueadas, y sin ella en la
+ * primera configuración, cuando /android/ está exento de Basic Auth):
  *  - GET {baseUrl}/android/version.json ->
  *    {"versionCode":2,"versionName":"1.1","apk":"/android/notas.apk",
  *     "sha256":"<hex>","notes":"..."}
@@ -71,7 +72,7 @@ class UpdateManager(private val activity: Activity) {
      * En automático, los errores son silenciosos y no se repite el aviso de
      * una versión ya rechazada con «Ahora no».
      */
-    fun checkForUpdate(baseUrl: String, host: String, username: String, password: String, manual: Boolean) {
+    fun checkForUpdate(baseUrl: String, host: String, username: String?, password: String?, manual: Boolean) {
         if (checking || downloading) return
         checking = true
         Thread {
@@ -83,7 +84,16 @@ class UpdateManager(private val activity: Activity) {
                 when {
                     remote == null -> {
                         if (manual) {
-                            toast("No se pudo comprobar si hay actualizaciones. Revisa la conexión.")
+                            val error = result.exceptionOrNull()
+                            if (error is UpdateHttpException && error.code == 401) {
+                                toast(
+                                    "El servidor pide autenticación para buscar " +
+                                        "actualizaciones (401). Configura primero tus " +
+                                        "credenciales o revisa el acceso a /android/ en el servidor."
+                                )
+                            } else {
+                                toast("No se pudo comprobar si hay actualizaciones. Revisa la conexión.")
+                            }
                         }
                     }
                     remote.versionCode <= currentVersionCode -> {
@@ -123,8 +133,8 @@ class UpdateManager(private val activity: Activity) {
     private fun fetchRemoteVersion(
         baseUrl: String,
         host: String,
-        username: String,
-        password: String
+        username: String?,
+        password: String?
     ): RemoteVersion {
         val versionUrl = baseUrl.trimEnd('/') + "/android/version.json"
         requireConfiguredHttpsHost(versionUrl, host)
@@ -132,7 +142,7 @@ class UpdateManager(private val activity: Activity) {
         try {
             val code = connection.responseCode
             if (code != HttpURLConnection.HTTP_OK) {
-                throw IllegalStateException("HTTP $code al pedir version.json")
+                throw UpdateHttpException(code, "HTTP $code al pedir version.json")
             }
             val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val json = JSONObject(body)
@@ -171,17 +181,21 @@ class UpdateManager(private val activity: Activity) {
         }
     }
 
-    private fun openConnection(url: String, username: String, password: String): HttpURLConnection {
-        val basic = Base64.encodeToString(
-            "$username:$password".toByteArray(Charsets.UTF_8), Base64.NO_WRAP
-        )
+    private fun openConnection(url: String, username: String?, password: String?): HttpURLConnection {
         return (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 10_000
             readTimeout = 30_000
             // Sin redirecciones automáticas: la Authorization no debe salir del host.
             instanceFollowRedirects = false
-            setRequestProperty("Authorization", "Basic $basic")
+            // Sin credenciales (primera configuración) se pide sin Authorization:
+            // /android/ está exento de Basic Auth en el servidor.
+            if (username != null && password != null) {
+                val basic = Base64.encodeToString(
+                    "$username:$password".toByteArray(Charsets.UTF_8), Base64.NO_WRAP
+                )
+                setRequestProperty("Authorization", "Basic $basic")
+            }
             setRequestProperty("Accept", "application/json, application/vnd.android.package-archive")
             setRequestProperty("User-Agent", "Notas-Android/$currentVersionName")
         }
@@ -199,8 +213,8 @@ class UpdateManager(private val activity: Activity) {
     private fun showUpdateDialog(
         remote: RemoteVersion,
         host: String,
-        username: String,
-        password: String
+        username: String?,
+        password: String?
     ) {
         val message = buildString {
             append("Hay una nueva versión de Notas: ${remote.versionName} ")
@@ -227,8 +241,8 @@ class UpdateManager(private val activity: Activity) {
     private fun downloadAndInstall(
         remote: RemoteVersion,
         host: String,
-        username: String,
-        password: String
+        username: String?,
+        password: String?
     ) {
         if (downloading) return
         downloading = true
@@ -286,8 +300,8 @@ class UpdateManager(private val activity: Activity) {
     private fun downloadApk(
         remote: RemoteVersion,
         host: String,
-        username: String,
-        password: String,
+        username: String?,
+        password: String?,
         onProgress: (Int) -> Unit
     ): File {
         requireConfiguredHttpsHost(remote.apkUrl, host)
@@ -299,8 +313,15 @@ class UpdateManager(private val activity: Activity) {
         }
         try {
             val code = connection.responseCode
+            if (code == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                throw UpdateHttpException(
+                    code,
+                    "el servidor pide autenticación para descargar la actualización (401); " +
+                        "configura primero tus credenciales o revisa el acceso a /android/ en el servidor"
+                )
+            }
             if (code != HttpURLConnection.HTTP_OK) {
-                throw IllegalStateException("HTTP $code al descargar el APK")
+                throw UpdateHttpException(code, "HTTP $code al descargar el APK")
             }
             val total = connection.contentLengthLong
             val digest = MessageDigest.getInstance("SHA-256")
@@ -430,6 +451,9 @@ class UpdateManager(private val activity: Activity) {
     private fun toast(message: String) {
         Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
     }
+
+    private class UpdateHttpException(val code: Int, message: String) :
+        IllegalStateException(message)
 
     companion object {
         private const val PREFS = "notas_updates"
