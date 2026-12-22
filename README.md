@@ -40,3 +40,9 @@ Aplicación web contenerizada para visualizar, enlazar, editar y gestionar notas
 - **Lista de Acceso**: `family` (Nginx Proxy Manager)
 - **Red Interna**: `proxy` (puerto interno 8000)
 - **Persistencia**: `./data` montado en `/app/data` (base de datos SQLite `notas.db`)
+
+---
+
+## 📱 App Android
+
+En [`android/`](android/) está la app Android envoltorio (Kotlin, WebView): se configura una vez con URL, usuario y contraseña, guarda las credenciales cifradas con Android Keystore tras desbloqueo biométrico y responde automáticamente al Basic Auth de Nginx Proxy Manager, sin teclear la contraseña en cada apertura como ocurre con la PWA. El workflow `.github/workflows/build.yml` compila el APK en GitHub Actions. Detalles en [`android/README.md`](android/README.md).

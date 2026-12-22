@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Documento/nota sobre fondo oscuro (icono adaptativo, zona segura central). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Hoja -->
+    <path
+        android:fillColor="#f1f5f9"
+        android:pathData="M38,24 L62,24 L74,36 L74,84 Q74,88 70,88 L38,88 Q34,88 34,84 L34,28 Q34,24 38,24 Z" />
+    <!-- Esquina doblada -->
+    <path
+        android:fillColor="#38bdf8"
+        android:pathData="M62,24 L74,36 L64,36 Q62,36 62,34 Z" />
+    <!-- Líneas de texto -->
+    <path
+        android:fillColor="#0f172a"
+        android:pathData="M42,48 L66,48 L66,52 L42,52 Z" />
+    <path
+        android:fillColor="#0f172a"
+        android:pathData="M42,58 L66,58 L66,62 L42,62 Z" />
+    <path
+        android:fillColor="#0f172a"
+        android:pathData="M42,68 L58,68 L58,72 L42,72 Z" />
+</vector>
