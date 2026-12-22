@@ -18,6 +18,7 @@ import android.util.Base64
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
 import android.webkit.URLUtil
@@ -226,6 +227,7 @@ class MainActivity : Activity() {
             layout.addView(backButton)
         }
 
+        applySystemBarInsets(layout)
         setContentView(ScrollView(this).apply {
             setBackgroundColor(BG)
             addView(layout)
@@ -266,6 +268,7 @@ class MainActivity : Activity() {
             setOnClickListener { showSetupForm(null) }
         }
         layout.addView(settingsButton)
+        applySystemBarInsets(layout)
         setContentView(layout)
         if (autoPrompt) {
             layout.post { unlock() }
@@ -321,6 +324,7 @@ class MainActivity : Activity() {
         }
         webView = view
         root.addView(view)
+        applySystemBarInsets(root)
         setContentView(root)
 
         authAttemptedUrls.clear()
@@ -698,6 +702,40 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    /**
+     * Con targetSdk 35 la ventana es edge-to-edge: sin esto, el contenido se
+     * dibuja bajo la barra de estado y la de navegación. Se suma el inset del
+     * sistema al padding base que ya tenga la vista (capturado una sola vez,
+     * para no acumularlo en cada dispatch) y el fondo oscuro de la vista raíz
+     * sigue cubriendo la zona de las barras. Cada pantalla crea su vista y su
+     * listener antes de setContentView, así que no se pierde al cambiar.
+     * El inset del teclado (IME) se incluye para que el contenido quede por
+     * encima del teclado en el formulario y en la WebView.
+     */
+    private fun applySystemBarInsets(view: View) {
+        val baseLeft = view.paddingLeft
+        val baseTop = view.paddingTop
+        val baseRight = view.paddingRight
+        val baseBottom = view.paddingBottom
+        view.setOnApplyWindowInsetsListener { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsets.Type.statusBars() or
+                    WindowInsets.Type.navigationBars() or
+                    WindowInsets.Type.displayCutout()
+            )
+            val imeBottom = insets.getInsets(WindowInsets.Type.ime()).bottom
+            v.setPadding(
+                baseLeft + bars.left,
+                baseTop + bars.top,
+                baseRight + bars.right,
+                baseBottom + maxOf(bars.bottom, imeBottom)
+            )
+            WindowInsets.CONSUMED
+        }
+        // Si la vista ya está adjunta (recreación), pedir el dispatch ahora.
+        if (view.isAttachedToWindow) view.requestApplyInsets()
+    }
 
     private fun titleText(text: String): TextView = TextView(this).apply {
         this.text = text
